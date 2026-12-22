@@ -440,13 +440,10 @@
 
       // Snapshot the exact pixel bitmap before the canvas backing store is wiped
       let snapshot = null;
-      let snapW = 0, snapH = 0;
       if (canvas.width > 0 && canvas.height > 0) {
         snapshot = document.createElement('canvas');
         snapshot.width = canvas.width;
         snapshot.height = canvas.height;
-        snapW = curWidth;
-        snapH = curHeight;
         const snapCtx = snapshot.getContext('2d');
         snapCtx.drawImage(canvas, 0, 0);
       }
@@ -513,6 +510,18 @@
           drawStreams(false);
         }
       }
+    }
+
+    function startLoop() {
+      if (animationFrameId || isPaused || isModalOpen || document.hidden) return;
+      lastTime = performance.now();
+      animationFrameId = requestAnimationFrame(render);
+    }
+
+    function stopLoop() {
+      if (!animationFrameId) return;
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
     }
 
     function render(timestamp) {
@@ -659,10 +668,7 @@
       aboutOverlay.classList.add('active');
       showControls();
       releaseWakeLock();
-      if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId);
-        animationFrameId = null;
-      }
+      stopLoop();
     }
 
     function closeAboutModal() {
@@ -671,10 +677,7 @@
       aboutOverlay.classList.remove('active');
       showControls();
       if (!isPaused) {
-        lastTime = performance.now();
-        if (!animationFrameId) {
-          animationFrameId = requestAnimationFrame(render);
-        }
+        startLoop();
         if (isFullscreen()) {
           requestWakeLock();
         }
@@ -755,15 +758,9 @@
         isPaused = !isPaused;
         if (isPaused) {
           releaseWakeLock();
-          if (animationFrameId) {
-            cancelAnimationFrame(animationFrameId);
-            animationFrameId = null;
-          }
+          stopLoop();
         } else {
-          lastTime = performance.now();
-          if (!animationFrameId) {
-            animationFrameId = requestAnimationFrame(render);
-          }
+          startLoop();
           if (isFullscreen()) {
             requestWakeLock();
           }
@@ -782,15 +779,9 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         releaseWakeLock();
-        if (animationFrameId) {
-          cancelAnimationFrame(animationFrameId);
-          animationFrameId = null;
-        }
+        stopLoop();
       } else {
-        lastTime = performance.now();
-        if (!animationFrameId && !isPaused && !isModalOpen) {
-          animationFrameId = requestAnimationFrame(render);
-        }
+        startLoop();
         if (isFullscreen() && !isModalOpen) {
           requestWakeLock();
         }
@@ -800,8 +791,7 @@
     // Start
     resize();
     showControls();
-    lastTime = performance.now();
-    animationFrameId = requestAnimationFrame(render);
+    startLoop();
   </script>
 </body>
 </html>
